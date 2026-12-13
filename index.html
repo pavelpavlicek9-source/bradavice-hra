@@ -151,6 +151,8 @@
   .tile.used { opacity: .25; box-shadow: none; cursor: default; }
   .tile.bad { animation: shake .4s; background: var(--coral-pale); border-color: var(--coral); }
   .slot2.wide, .tile.wide { width: auto; min-width: 56px; padding: 0 12px; font-size: 24px; }
+  .prepRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; } .prepRow .btn { margin: 0; padding-left: 4px; padding-right: 4px; }
+  @media (max-width: 480px) { .prepRow { grid-template-columns: repeat(2, 1fr); } }
   .slot2.keepCase, .tile.keepCase { text-transform: none; }   /* věty z částí: She a He s velkým písmenem */
   @media (max-width: 480px) { .wordSlots { gap: 6px; flex-wrap: nowrap; } .wordSlots .slot2:not(.wide) { font-size: 24px; height: 48px; } .wordSlots:has(.wide) { flex-wrap: wrap; } }
   .recallTag { display: inline-block; background: var(--mustard-pale); border: 2px dashed var(--ink); border-radius: 5px; padding: 3px 10px; font-size: 16px; font-weight: 700; margin-bottom: 6px; }
@@ -920,7 +922,7 @@
    mezi zařízeními (Supabase, rodinný kód) — bez nich hra funguje beze změny.
    ===================================================================== */
 
-var GAME_VERSION = "2026-12-13b";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
+var GAME_VERSION = "2026-12-13c";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
 var SAVE_KEY = "bradaviceV3";
 var SAVE_VERSION = 3;
 var OLD_KEYS = { akademie: "akademieV1", bradavice2: "bradavickaHraV1" };
@@ -3145,7 +3147,7 @@ function testPrepOn(state, today) {
   return !!(tp && tp.until && tp.until >= (today || todayStr()) && isUnlocked("E0", state));
 }
 function testPrepSet(state, days) {
-  state.testPrep = { until: days > 0 ? addDays(todayStr(), days - 1) : "", at: new Date().toISOString() };
+  state.testPrep = { until: days > 0 ? addDays(todayStr(), days - 1) : "", days: days > 0 ? days : 0, at: new Date().toISOString() };
 }
 function pickWordWeighted(list, state) {
   var today = todayStr(), newest = newestUnit(list), prep = testPrepOn(state, today);
@@ -8782,9 +8784,11 @@ function screenParent(section) {
       '<span class="muted" id="wordsMsg">Aktuálně: ' + S.words.length + ' slov.</span>' +
       '<h3 id="hTestPrep">📝 Blíží se test</h3>' +
       '<p class="muted">Před testem z angličtiny přepněte denní vyučování na slovíčka ze školy: ' + TEST_PREP_E0 + ' otázek z 10 bude ze slovíček, nejvíc z nejnovější lekce' + (newestUnit(S.words) ? ' (' + esc((S.words.filter(function (w) { return w.b === newestUnit(S.words); })[0] || {}).bl || "") + ')' : '') + ', a častěji přijdou i celé věty. Po uplynutí zvolené doby se vyučování samo vrátí k běžnému.</p>' +
-      '<p><b>' + (testPrepOn(S) ? "Zapnuto do " + czDate(S.testPrep.until) + " včetně." : isUnlocked("E0", S) ? "Vypnuto." : "Nejdřív zadejte aspoň 4 slovíčka.") + '</b></p>' +
-      '<div class="row2"><button class="btn small" data-prep="3"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 3 dny</button><button class="btn small" data-prep="7"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 7 dní</button></div>' +
-      '<div class="row2"><button class="btn small" data-prep="14"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 14 dní</button><button class="btn small secondary" data-prep="0">Vypnout</button></div>' +
+      '<p><b>' + (testPrepOn(S) ? "✅ Zapnuto" + (S.testPrep.days ? " na " + S.testPrep.days + (S.testPrep.days < 5 ? " dny" : " dní") : "") + ", do " + czDate(S.testPrep.until) + " včetně." : isUnlocked("E0", S) ? "Teď je vypnuto." : "Nejdřív zadejte aspoň 4 slovíčka.") + '</b> <span class="muted">Vyberte jednu možnost:</span></p>' +
+      '<div class="prepRow">' + [[3, "3 dny"], [7, "7 dní"], [14, "14 dní"], [0, "Vypnuto"]].map(function (o) {
+        var on = testPrepOn(S) ? S.testPrep.days === o[0] : o[0] === 0;   /* vybraná volba je plná a má fajfku, ostatní jsou bílé */
+        return '<button class="btn small' + (on ? "" : " secondary") + '" data-prep="' + o[0] + '"' + (o[0] && !isUnlocked("E0", S) ? " disabled" : "") + ' aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "✓ " : "") + o[1] + '</button>';
+      }).join("") + '</div>' +
       '<h3>Vestavěné okruhy slovíček</h3>' + enT.map(unlockRow).join("") +
       '<h3>📖 Co opravdu umí</h3>' +
       '<p class="muted">Výběr ze čtyř možností jde tipnout, proto má každé slovo stupeň: <b>🥚 Nové</b> → <b>👀 Poznávám</b> (2× správně ve výběru) → <b>🌟 Umím z hlavy</b> (bez nabídky napsal{a|} anglicky <i>i</i> řekl{a|} česky, správně ve 2 různé dny). Chyba z hlavy vrací „Umím“ na „Poznávám“. U delších frází anglicky → česky hra ukáže větu, dítě ji řekne nahlas a samo ohodnotí „věděl{a|} / ještě ne“ — tady pomůže, když sedíte vedle.</p>' +
