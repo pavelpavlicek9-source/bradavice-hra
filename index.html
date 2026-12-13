@@ -138,6 +138,7 @@
 
   /* ------- skládání slov z písmenek (Kouzelné formule) ------- */
   .wordCue { text-align: center; font-size: 3.2em; line-height: 1.1; margin: 4px 0 2px; }
+  .wordCue svg.faceSvg { display: block; margin: 0 auto; max-height: 34vh; width: auto; }
   .wordSlots { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; min-height: 56px; }
   .slot2 { width: min(46px, calc((100vw - 96px) / var(--n, 1) - 8px)); height: 54px; border: 2px dashed var(--ink); border-radius: 6px; background: var(--paper);
     display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; font-family: "Helvetica Neue", Arial, sans-serif; text-transform: lowercase; }
@@ -150,6 +151,7 @@
   .tile.used { opacity: .25; box-shadow: none; cursor: default; }
   .tile.bad { animation: shake .4s; background: var(--coral-pale); border-color: var(--coral); }
   .slot2.wide, .tile.wide { width: auto; min-width: 56px; padding: 0 12px; font-size: 24px; }
+  .slot2.keepCase, .tile.keepCase { text-transform: none; }   /* věty z částí: She a He s velkým písmenem */
   @media (max-width: 480px) { .wordSlots { gap: 6px; flex-wrap: nowrap; } .wordSlots .slot2:not(.wide) { font-size: 24px; height: 48px; } .wordSlots:has(.wide) { flex-wrap: wrap; } }
   .recallTag { display: inline-block; background: var(--mustard-pale); border: 2px dashed var(--ink); border-radius: 5px; padding: 3px 10px; font-size: 16px; font-weight: 700; margin-bottom: 6px; }
   .cardWord { text-align: center; font-size: 32px; margin: 14px 0; padding: 14px; background: #fff; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--shadow); }
@@ -918,7 +920,7 @@
    mezi zařízeními (Supabase, rodinný kód) — bez nich hra funguje beze změny.
    ===================================================================== */
 
-var GAME_VERSION = "2026-10-27e";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
+var GAME_VERSION = "2026-12-13a";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
 var SAVE_KEY = "bradaviceV3";
 var SAVE_VERSION = 3;
 var OLD_KEYS = { akademie: "akademieV1", bradavice2: "bradavickaHraV1" };
@@ -2714,8 +2716,34 @@ var SCHOOL_UNIT2 = [
   { b:2, bl:"Unit 2", en:"yes, it is.", cs:"Ano, je.", e:"👍" },
   { b:2, bl:"Unit 2", en:"no, it isn't.", cs:"Ne, není.", e:"👎" }
 ];
-var SCHOOL_WORDS_DEFAULT = SCHOOL_UNIT1.concat(SCHOOL_UNIT2);
-var SCHOOL_UNITS_SHIPPED = [{ name: "Unit 1", words: SCHOOL_UNIT1 }, { name: "Unit 2", words: SCHOOL_UNIT2 }];
+/* Unit 3 (13. 12. 2026): obličej, vlasy a have got / has got. alt = zkrácený tvar (psaní z hlavy přijme oba).
+   Slova „… hair“ mají místo emoji nakreslený portrét (wordCue → faceSVG); z nich skládá věty describeQ. */
+var SCHOOL_UNIT3 = [
+  { b:3, bl:"Unit 3", en:"hair", cs:"vlasy", e:"💇" },
+  { b:3, bl:"Unit 3", en:"eye", cs:"oko", e:"👁️" },
+  { b:3, bl:"Unit 3", en:"eyes", cs:"oči", e:"👀" },
+  { b:3, bl:"Unit 3", en:"ear", cs:"ucho", e:"👂" },
+  { b:3, bl:"Unit 3", en:"ears", cs:"uši" },
+  { b:3, bl:"Unit 3", en:"nose", cs:"nos", e:"👃" },
+  { b:3, bl:"Unit 3", en:"mouth", cs:"pusa (ústa)", e:"👄" },
+  { b:3, bl:"Unit 3", en:"eyebrow", cs:"obočí" },
+  { b:3, bl:"Unit 3", en:"neck", cs:"krk" },
+  { b:3, bl:"Unit 3", en:"big eyes", cs:"velké oči" },
+  { b:3, bl:"Unit 3", en:"short hair", cs:"krátké vlasy" },
+  { b:3, bl:"Unit 3", en:"long hair", cs:"dlouhé vlasy" },
+  { b:3, bl:"Unit 3", en:"straight hair", cs:"rovné vlasy" },
+  { b:3, bl:"Unit 3", en:"wavy hair", cs:"vlnité vlasy" },
+  { b:3, bl:"Unit 3", en:"curly hair", cs:"kudrnaté vlasy" },
+  { b:3, bl:"Unit 3", en:"fair hair", cs:"světlé vlasy" },
+  { b:3, bl:"Unit 3", en:"black hair", cs:"černé vlasy" },
+  { b:3, bl:"Unit 3", en:"red hair", cs:"zrzavé vlasy" },
+  { b:3, bl:"Unit 3", en:"i have got", alt:"i've got", cs:"já mám" },
+  { b:3, bl:"Unit 3", en:"you have got", alt:"you've got", cs:"ty máš" },
+  { b:3, bl:"Unit 3", en:"he has got", alt:"he's got", cs:"on má" },
+  { b:3, bl:"Unit 3", en:"she has got", alt:"she's got", cs:"ona má" }
+];
+var SCHOOL_WORDS_DEFAULT = SCHOOL_UNIT1.concat(SCHOOL_UNIT2, SCHOOL_UNIT3);
+var SCHOOL_UNITS_SHIPPED = [{ name: "Unit 1", words: SCHOOL_UNIT1 }, { name: "Unit 2", words: SCHOOL_UNIT2 }, { name: "Unit 3", words: SCHOOL_UNIT3 }];
 /* Nejnovější lekce v seznamu slov (číslo b), 0 když lekce nejsou. */
 function newestUnit(words) { var m = 0; (words || []).forEach(function (w) { if (w.b > m) m = w.b; }); return m; }
 
@@ -2790,7 +2818,7 @@ var VOWELS = "aeiou";
 function misspellings(word, realWords) {
   var set = {}, out = [];
   var real = {}; (realWords || []).forEach(function (w) { real[w.en] = true; });
-  function add(w) { if (w && w !== word && !set[w] && !real[w] && w.length >= 2) { set[w] = true; out.push(w); } }
+  function add(w) { if (w && w !== word && !set[w] && !real[w] && w.length >= 2 && w === w.trim() && w.indexOf("  ") === -1) { set[w] = true; out.push(w); } }   /* ne „ have got“: to není překlep, ale chybějící slovo */
   var i;
   for (i = 0; i < word.length - 1; i++) if (word[i] !== word[i + 1] && /[a-z]/.test(word[i]) && /[a-z]/.test(word[i + 1])) add(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2));
   for (i = 0; i < word.length; i++) if (VOWELS.indexOf(word[i]) !== -1) {
@@ -2925,6 +2953,127 @@ function dialogQ(pool) {
   return { kind:"choice", dialog:true, sayPre:true, enOpts:true, voice: CHARS.hagrid.voice, word: q,
     q: "🧔 Hagrid se ptá: „" + q + "“" + (note ? " (" + note + ")" : ""), cue: cue, opts: shuffle(opts), correct: correct, why: why };
 }
+/* ---------------------------------------------------------------------
+   VĚTY Z ČÁSTÍ (Unit 3, 13. 12. 2026): popis osoby podle portrétu a zkrácené tvary.
+   Jen ze slov, která dítě má v seznamu (he has got, she has got, „… hair“) — stejné pravidlo jako rozhovor
+   s Hagridem. Bez vlivu na stupně slov (how chybí); do statistik učebny se počítají.
+   --------------------------------------------------------------------- */
+var HAIR_KEYS = { len: ["short", "long"], col: ["fair", "black", "red", "brown"], style: ["straight", "wavy", "curly"] };
+var HAIR_ORDER = ["len", "style", "col"];   /* obvyklé anglické pořadí: délka → druh → barva (short straight hair, long wavy black hair); táta 13. 12. 2026 */
+function hairAdj(en) {
+  var m = /^([a-z]+) hair$/.exec(en || ""); if (!m) return null;
+  for (var k in HAIR_KEYS) if (HAIR_KEYS[k].indexOf(m[1]) !== -1) return { k: k, a: m[1] };
+  return null;
+}
+/* obrázek ke slovíčku: „… hair“ má nakreslený portrét, ostatní emoji */
+function wordCue(w) {
+  var h = hairAdj(w.en); if (!h) return w.e || "";
+  var p = { sex: "f", len: "long", style: "straight", col: "brown", name: false }; p[h.k] = h.a;
+  return faceSVG(p, 104);
+}
+function sentParts(pool) {
+  var has = function (en) { return pool.some(function (w) { return w.en === en; }); };
+  var adj = { len: [], col: [], style: [] }, cs = {}, n = 0, subj = [];
+  pool.forEach(function (w) { var h = hairAdj(w.en); if (h && adj[h.k].indexOf(h.a) === -1) { adj[h.k].push(h.a); cs[h.a] = String(w.cs).replace(/\([^)]*\)/g, "").trim().split(" ")[0]; n++; } });
+  if (has("he has got")) subj.push("He"); if (has("she has got")) subj.push("She");
+  if (has("i have got")) subj.push("I"); if (has("you have got")) subj.push("You");
+  var isTail = { She: [], He: [] };
+  if (has("she is seven years old")) isTail.She.push("seven years old"); if (has("he is seven years old")) isTail.He.push("seven years old");
+  if (has("girl")) isTail.She.push("a girl"); if (has("boy")) isTail.He.push("a boy");
+  var be = pool.filter(function (w) { return w.en === "big eyes"; })[0];
+  return { subj: subj, adj: adj, cs: cs, n: n, bigEyes: !!be, bigEyesCs: be ? String(be.cs).replace(/\([^)]*\)/g, "").trim() : "", isTail: isTail };
+}
+var SUBJ_CS = { He: "On má", She: "Ona má", I: "Já mám", You: "Ty máš" };
+var HAS_RULE = "K he a she patří has.";
+function haveOf(subj) { return subj === "He" || subj === "She" ? "has" : "have"; }
+function hairWords(d) { return HAIR_ORDER.filter(function (k) { return d[k]; }).map(function (k) { return d[k]; }); }
+function hairSent(subj, d) { return subj + " " + haveOf(subj) + " got " + hairWords(d).join(" ") + " hair."; }
+function hairSentCs(subj, d, P) { return SUBJ_CS[subj] + " " + hairWords(d).map(function (a) { return P.cs[a] || a; }).join(" ") + " vlasy."; }
+function hairPick(P, two) {
+  var keys = shuffle(HAIR_ORDER.filter(function (k) { return P.adj[k].length; })), d = {};
+  keys.slice(0, two && keys.length >= 2 ? 2 : 1).forEach(function (k) { d[k] = pick(P.adj[k]); });
+  return d;
+}
+/* POPIS OSOBY: portrét → vybrat pravdivou větu (choice), poskládat ji ze slov (build; mezi dlaždicemi jsou navíc
+   druhé zájmeno a „have“), nebo doplnit have/has (gap; tady se procvičí I a you). */
+function describeQ(pool, kind) {
+  var P = sentParts(pool);
+  if (P.subj.indexOf("He") === -1 || P.subj.indexOf("She") === -1 || P.n < 3) return null;
+  kind = kind || pick(["choice", "build", "build", "gap"]);
+  if (kind === "gap") {
+    var sj = pick(P.subj), hv = haveOf(sj);
+    var dg = P.bigEyes && Math.random() < 0.25 ? null : hairPick(P, Math.random() < 0.5);
+    var tail = dg ? hairWords(dg).join(" ") + " hair" : "big eyes";
+    var full = sj + " " + hv + " got " + tail + ".", fullCs = dg ? hairSentCs(sj, dg, P) : SUBJ_CS[sj] + " " + P.bigEyesCs + ".";
+    return { kind:"choice", sent:"gap", enOpts:true, word: full, q: "Doplň slovo: „" + sj + " ___ got " + tail + ".“", cue:"", opts: shuffle(["have", "has", "am", "is"]), correct: hv,
+      why: (hv === "has" ? HAS_RULE : "K I a you patří have.") + " " + full + " = " + fullCs };
+  }
+  var sex = Math.random() < 0.5 ? "f" : "m", subj = sex === "f" ? "She" : "He", other = sex === "f" ? "He" : "She";
+  var d = hairPick(P, Math.random() < 0.75), p = { sex: sex };
+  if (sex === "m" && d.len === "long" && P.adj.len.indexOf("short") !== -1 && Math.random() < 0.6) d.len = "short";   /* kluk s dlouhými vlasy jen občas */
+  HAIR_ORDER.forEach(function (k) { p[k] = d[k] || (k === "len" && sex === "m" && Math.random() < 0.8 ? "short" : pick(HAIR_KEYS[k])); });
+  var correct = hairSent(subj, d), cue = faceSVG(p, 156), why = correct + " = " + hairSentCs(subj, d, P);
+  var who = sex === "f" ? "To je Meggie. " : "To je Ben. ";   /* jméno i česky on/ona: he a she se má odvodit, ne hádat z obrázku */
+  if (kind === "choice") {
+    var keys = Object.keys(d), combos = [{}];
+    keys.forEach(function (k) { var nx = []; combos.forEach(function (c) { P.adj[k].forEach(function (a) { var o = cloneObj(c); o[k] = a; nx.push(o); }); }); combos = nx; });
+    var wrong = shuffle(combos.filter(function (c) { return keys.some(function (k) { return c[k] !== d[k]; }); }));   /* jiný popis = pro tenhle portrét nepravda */
+    if (wrong.length) {
+      var opts = [correct, hairSent(subj, wrong[0]), hairSent(other, d), wrong[1] ? hairSent(Math.random() < 0.5 ? subj : other, wrong[1]) : hairSent(other, wrong[0])];
+      return { kind:"choice", sent:"choice", enOpts:true, word: correct, q: who + (sex === "f" ? "Která věta o ní platí?" : "Která věta o něm platí?"), cue: cue, opts: shuffle(opts), correct: correct, why: why, face: p };
+    }
+  }
+  var q = { kind:"build", sent:"build", word: correct, q: who + (sex === "f" ? "Popiš anglicky její vlasy." : "Popiš anglicky jeho vlasy."), cue: cue, correct: correct, opts: [correct],
+    tokens: correct.slice(0, -1).split(" "), extraTiles: [other, "have"], why: why + " " + HAS_RULE, face: p };
+  if (d.col && d.style) q.altTokens = [[subj, "has", "got", d.col, d.style, "hair"]];   /* black wavy hair se přijme taky */
+  return q;
+}
+/* ZKRÁCENÉ TVARY: jak se to zkráceně píše (spell: pravopis apostrofu) a jak je to celé (expand: 's před got = has, jinak is). */
+var CONTR = [
+  { subj: "She", full: "she is", short: "she's", bad: ["shes", "she'is", "sh'es"], is: true },
+  { subj: "He", full: "he is", short: "he's", bad: ["hes", "he'is", "h'es"], is: true },
+  { subj: "He", full: "he has got", short: "he's got", bad: ["hes got", "he'as got", "h'es got"] },
+  { subj: "She", full: "she has got", short: "she's got", bad: ["shes got", "she'as got", "sh'es got"] },
+  { subj: "I", full: "I have got", short: "I've got", bad: ["Ive got", "I'v got", "I'ave got"] },
+  { subj: "You", full: "you have got", short: "you've got", bad: ["youve got", "you'v got", "you'ave got"] }
+];
+function capFirst(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+function contractionQ(pool, kind) {
+  var P = sentParts(pool);
+  if (!P.subj.length) return null;   /* zkrácené tvary až s lekcí have got / has got */
+  var rows = CONTR.filter(function (r) { return r.is ? P.isTail[r.subj].length > 0 : P.subj.indexOf(r.subj) !== -1; });
+  var r = pick(rows);
+  kind = kind || pick(["spell", "expand", "expand"]);
+  if (kind === "spell") {
+    return { kind:"choice", sent:"spell", enOpts:true, word: r.short, q: "Jak se zkráceně napíše „" + r.full + "“?", cue:"", opts: shuffle([r.short].concat(r.bad)), correct: r.short,
+      why: r.full + " = " + r.short + ". Apostrof (čárka nahoře) stojí místo písmenek, která vypadla." };
+  }
+  var S0 = r.subj, tail, verbs, why;
+  if (r.is) { tail = pick(P.isTail[S0]); verbs = ["is", "has", "are", "am"]; why = S0 + "'s = " + S0 + " is. Tady 's znamená is."; }
+  else {
+    tail = "got " + (P.bigEyes && Math.random() < 0.3 ? "big eyes" : P.n ? hairWords(hairPick(P, Math.random() < 0.5)).join(" ") + " hair" : "a pen");
+    if (haveOf(S0) === "has") { verbs = ["has", "is", "have", "are"]; why = S0 + "'s got = " + S0 + " has got. Před got je 's vždycky has."; }
+    else { verbs = ["have", "has", S0 === "I" ? "am" : "are", "is"]; why = S0 + "'ve got = " + S0 + " have got. Krátké 've znamená have."; }
+  }
+  var shortSent = capFirst(r.short.split(" ")[0]) + " " + tail + ".", optsE = verbs.map(function (v) { return S0 + " " + v + " " + tail + "."; });
+  return { kind:"choice", sent:"expand", enOpts:true, sayPre:true, word: shortSent, q: "Jak se to napíše celé? „" + shortSent + "“", cue:"", opts: shuffle(optsE), correct: optsE[0], why: why };
+}
+/* všechny věty, které tyhle otázky umí říct nahlas (pro předem namluvenou ukázku, design/ukazka-hlas.mjs) */
+function sentenceTexts(pool) {
+  var P = sentParts(pool), out = {}, ds = [{}];
+  HAIR_ORDER.forEach(function (k) { var nx = ds.slice(); ds.forEach(function (d) { if (Object.keys(d).length < 2) P.adj[k].forEach(function (a) { var o = cloneObj(d); o[k] = a; nx.push(o); }); }); ds = nx; });
+  ds = ds.filter(function (d) { return Object.keys(d).length; });
+  P.subj.forEach(function (sj) {
+    var sh = sj + (haveOf(sj) === "has" ? "'s" : "'ve") + " got ";
+    ds.forEach(function (d) { out[hairSent(sj, d)] = 1; out[sh + hairWords(d).join(" ") + " hair."] = 1; });
+    if (P.bigEyes) { out[sj + " " + haveOf(sj) + " got big eyes."] = 1; out[sh + "big eyes."] = 1; }
+  });
+  ["She", "He"].forEach(function (sj) { P.isTail[sj].forEach(function (t) { out[sj + "'s " + t + "."] = 1; }); });
+  CONTR.forEach(function (r) { if (r.is ? P.isTail[r.subj].length : P.subj.indexOf(r.subj) !== -1) out[r.short] = 1; });
+  return Object.keys(out);
+}
+/* Seznam slovíček je celý malými písmeny (klíč en se nemění), ale dítě má vidět „I have got“, ne „i have got“. */
+function enShow(en) { return String(en == null ? "" : en).replace(/(^|[^a-z'])i(?=$|[^a-z])/g, "$1I"); }
 function vocabMeaningQ(w, pool, all) {
   var seen = {}; seen[w.cs] = true;
   /* špatné možnosti stejného druhu: k větě věty, ke slovu slova — jinak se dá uhodnout podle tvaru */
@@ -2934,14 +3083,14 @@ function vocabMeaningQ(w, pool, all) {
   var others = cand.filter(function (x) { if (seen[x.cs]) return false; seen[x.cs] = true; return true; }).slice(0, 3).map(function (x) { return x.cs; });
   var ph = w.en.indexOf(" ") !== -1;
   /* Bez obrázku — jinak by stačilo poznat obrázek, ne slovo. */
-  return { kind:"choice", how:"rec", sayPre:true, q:(ph ? "Co znamená „" + w.en + "“?" : "Co znamená slovo " + w.en + "?"), word:w.en, cue:"", opts: shuffle([w.cs].concat(others)), correct:w.cs,
-    why: w.en + " = " + w.cs + (w.e ? " " + w.e : "") + "." };
+  return { kind:"choice", how:"rec", sayPre:true, q:(ph ? "Co znamená „" + enShow(w.en) + "“?" : "Co znamená slovo " + w.en + "?"), word:w.en, cue:"", opts: shuffle([w.cs].concat(others)), correct:w.cs,
+    why: enShow(w.en) + " = " + w.cs + (w.e ? " " + w.e : "") + "." };
 }
 function vocabSpellChoiceQ(w, pool, all) {
-  var bad = misspellings(w.en, all).slice(0, 3);
+  var bad = misspellings(w.en, all).slice(0, 3), en = enShow(w.en);
   while (bad.length < 3) bad.push(w.en + "e" + bad.length);
-  return { kind:"choice", how:"rec", enOpts:true, word:w.en, q:"Jak se správně píše „" + w.cs + "“?", cue:w.e || "", opts: shuffle([w.en].concat(bad)), correct:w.en,
-    why:"Správně: " + w.en + " = " + w.cs + "." };
+  return { kind:"choice", how:"rec", enOpts:true, word:w.en, q:"Jak se správně píše „" + w.cs + "“?", cue:wordCue(w), opts: shuffle([en].concat(bad.map(enShow))), correct:en,
+    why:"Správně: " + en + " = " + w.cs + "." };
 }
 function vocabMissingLetterQ(w, pool, all) {
   var positions = [];
@@ -2957,15 +3106,15 @@ function vocabMissingLetterQ(w, pool, all) {
     var cand = w.en.slice(0, idx) + c + w.en.slice(idx + 1);
     if (!set[c] && !all.some(function (x) { return x.en === cand; })) { set[c] = true; opts.push(c); }
   }
-  return { kind:"choice", how:"rec", bigOpts:true, word:w.en, q:"Doplň chybějící písmeno: " + shown + "  (" + w.cs + ")", cue:w.e || "", opts: shuffle(opts), correct:letter,
+  return { kind:"choice", how:"rec", bigOpts:true, word:w.en, q:"Doplň chybějící písmeno: " + shown + "  (" + w.cs + ")", cue:wordCue(w), opts: shuffle(opts), correct:letter,
     why:"Správně: " + w.en + " = " + w.cs + "." };
 }
 /* Skládání: jednotlivá slova z písmenek, fráze ze slov. */
 function vocabBuildQ(w) {
-  var ph = w.en.indexOf(" ") !== -1;
-  var q = { kind:"build", how:"rec", word:w.en, q:(ph ? "Poskládej anglicky ze slov: " : "Poskládej slovo z písmenek: ") + w.cs, cue:w.e || "", correct:w.en, opts:[w.en],
-    why:"Správně: " + w.en + " = " + w.cs + "." };
-  if (ph) q.tokens = w.en.split(" ");
+  var ph = w.en.indexOf(" ") !== -1, en = ph ? enShow(w.en) : w.en;
+  var q = { kind:"build", how:"rec", word:w.en, q:(ph ? "Poskládej anglicky ze slov: " : "Poskládej slovo z písmenek: ") + w.cs, cue:wordCue(w), correct:en, opts:[en],
+    why:"Správně: " + en + " = " + w.cs + "." };
+  if (ph) { q.tokens = en.split(" "); if (/[A-Z]/.test(en)) q.keepCase = true; }
   return q;
 }
 /* Z hlavy, česky → anglicky. Krátká slova a fráze psaním, dlouhé věty skládáním ze slov bez chyby. */
@@ -2975,14 +3124,14 @@ function vocabTypeQ(w) {
     b.q = "Z hlavy: poskládej anglicky „" + w.cs + "“";
     return b;
   }
-  return { kind:"type", how:"recall", dir:"cz", recall:true, word:w.en, q:"Napiš anglicky: " + w.cs, cue:w.e || "", correct:w.en, opts:[w.en],
-    accept: [normAns(w.en)].concat(w.alt ? [normAns(w.alt)] : []), why:"Správně: " + w.en + (w.alt ? " (nebo " + w.alt + ")" : "") + " = " + w.cs + "." };
+  return { kind:"type", how:"recall", dir:"cz", recall:true, word:w.en, q:"Napiš anglicky: " + w.cs, cue:wordCue(w), correct:enShow(w.en), opts:[enShow(w.en)],
+    accept: [normAns(w.en)].concat(w.alt ? [normAns(w.alt)] : []), why:"Správně: " + enShow(w.en) + (w.alt ? " (nebo " + enShow(w.alt) + ")" : "") + " = " + w.cs + "." };
 }
 /* Z hlavy, anglicky → česky. Slova napsat česky (háčky nevadí), věty říct nahlas a poctivě ohodnotit. */
 function vocabRecallCsQ(w) {
   if (isPhrase(w.en) && w.en.indexOf(" ") !== -1) {
-    return { kind:"card", how:"recall", dir:"en", recall:true, sayPre:true, word:w.en, q:"Řekni nahlas česky, co to znamená:", shownWord:w.en, cue:"", correct:w.cs, opts:[w.cs],
-      why: w.en + " = " + w.cs + "." };
+    return { kind:"card", how:"recall", dir:"en", recall:true, sayPre:true, word:w.en, q:"Řekni nahlas česky, co to znamená:", shownWord:enShow(w.en), cue:"", correct:w.cs, opts:[w.cs],
+      why: enShow(w.en) + " = " + w.cs + "." };
   }
   return { kind:"type", how:"recall", dir:"en", recall:true, csInput:true, sayPre:true, word:w.en, q:"Co znamená " + w.en + "? Napiš česky.", cue:"", correct:w.cs, opts:[w.cs],
     accept: csVariants(w.cs), fuzzy:true, why: w.en + " = " + w.cs + (w.e ? " " + w.e : "") + "." };
@@ -3009,6 +3158,15 @@ function genVocab(t, state, usedIds) {
   /* občas rozhovor s Hagridem (jen slovíčka ze školy, nejvýš jednou za hodinu, jen když zařízení mluví) */
   if (t === "E0" && !usedIds.dialog && Math.random() < 0.15 && listenOk()) {
     var dq = dialogQ(pool); if (dq) { usedIds.dialog = true; dq.dbg = { t: t, kind: "dialog" }; return dq; }
+  }
+  /* věty z částí (popis osoby, zkrácené tvary): asi čtvrtina otázek ze slovíček ze školy, nejvýš 3 za hodinu */
+  if (t === "E0" && (usedIds.sentN || 0) < 3 && Math.random() < 0.25) {
+    for (var si = 0; si < 4; si++) {
+      var sq = Math.random() < 0.5 ? (describeQ(pool) || contractionQ(pool)) : (contractionQ(pool) || describeQ(pool));
+      if (!sq) break;
+      if (usedIds["s:" + sq.word]) continue;
+      usedIds["s:" + sq.word] = true; usedIds.sentN = (usedIds.sentN || 0) + 1; sq.dbg = { t: t, kind: "sent", sent: sq.sent }; return sq;
+    }
   }
   var all = allVocab(state);
   var fresh = pool.filter(function (w) { return !usedIds["w:" + w.en]; });
@@ -3796,6 +3954,61 @@ function svgHat(s, talking) {
     '<path d="M28 60 L60 60 L62 66 L26 66Z" fill="#5a4630" stroke="' + INK + '" stroke-width="1.6"/>' +
     '<path d="M33 40 L37 36 L41 40" fill="none" stroke="' + INK + '" stroke-width="1.6"/>' +
     mouth + '</svg>';
+}
+/* Portrét k popisu osoby (Unit 3, 13. 12. 2026): p = { sex: "f"|"m", len: "short"|"long", style: "straight"|"wavy"|"curly",
+   col: "fair"|"black"|"red"|"brown", name: false = bez jmenovky }. Kluk a holka se liší kresbou (řasy, mašle, tričko)
+   a jmenovkou Ben / Meggie (postavy z Unit 1), takže he/she se musí odvodit. Jen kresba, nic se neukládá. */
+var HAIR_FILL = { fair: "#f2d480", black: "#3b3432", red: "#e0703a", brown: "#9b6b45" };
+function faceSVG(p, s) {
+  p = p || {}; s = s || 120;
+  var named = p.name !== false, H = named ? 158 : 140, girl = p.sex !== "m";
+  var fill = HAIR_FILL[p.col] || HAIR_FILL.brown, tex = p.col === "black" ? "rgba(255,255,255,.4)" : "rgba(58,47,40,.42)";
+  var style = p.style || "straight", yEnd = p.len === "long" ? 118 : girl ? 80 : 62, skin = "#f7d7b8";
+  var f1 = function (n) { return Math.round(n * 10) / 10; };
+  /* okraj pramene od (x, y0) k (x, y1): rovně, nebo ve vlnách */
+  var edge = function (x, y0, y1, dir) {
+    if (style !== "wavy") return " L" + x + " " + y1;
+    var d = "", n = Math.max(1, Math.round(Math.abs(y1 - y0) / 13)), st = (y1 - y0) / n;
+    for (var i = 0; i < n; i++) d += " Q" + f1(x + dir * (i % 2 ? -5 : 6)) + " " + f1(y0 + st * (i + 0.5)) + " " + x + " " + f1(y0 + st * (i + 1));
+    return d;
+  };
+  var hs = ' fill="' + fill + '" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round"';
+  var curlInk = p.col === "black" ? "#857973" : INK;   /* na černých vlasech by obrys kudrlinek nebyl vidět */
+  var curl = function (x, y, r) { return '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + (r || 7) + '" fill="' + fill + '" stroke="' + curlInk + '" stroke-width="2"/>'; };
+  var back = '<path d="M27 58 Q22 14 60 13 Q98 14 93 58' + edge(93, 58, yEnd, 1) + ' L27 ' + yEnd + edge(27, yEnd, 58, -1) + 'Z"' + hs + '/>';
+  var locks = "", y;
+  if (yEnd > 70) {
+    locks = '<path d="M44 54 L27 54' + edge(27, 54, yEnd, -1) + ' Q35 ' + (yEnd + 6) + ' 44 ' + (yEnd - 2) + 'Z"' + hs + '/>' +
+      '<path d="M76 54 L93 54' + edge(93, 54, yEnd, 1) + ' Q85 ' + (yEnd + 6) + ' 76 ' + (yEnd - 2) + 'Z"' + hs + '/>';
+    if (style === "straight") locks += '<path d="M33 62 L33 ' + (yEnd - 5) + ' M87 62 L87 ' + (yEnd - 5) + '" stroke="' + tex + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+    if (style === "wavy") locks += '<path d="M34 62' + edge(34, 62, yEnd - 5, -1) + ' M86 62' + edge(86, 62, yEnd - 5, 1) + '" stroke="' + tex + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  }
+  if (style === "curly") {
+    if (yEnd > 90) for (y = 92; y <= yEnd; y += 11) locks += curl(38, y, 6.5) + curl(82, y, 6.5);
+    for (y = 52; y <= yEnd + 2; y += 11) locks += curl(28, y) + curl(92, y);
+    if (yEnd > 70) locks += curl(37, yEnd + 2) + curl(83, yEnd + 2);
+  }
+  var top = '<path d="M30 58 Q25 17 60 16 Q95 17 90 58 ' + (style === "wavy" ? "Q90 46 84 42 Q77 35 71 41 Q65 47 59 41 Q53 35 47 41 Q41 47 36 42 Q30 46 30 58" : "Q88 42 74 39 Q60 44 46 39 Q32 42 30 58") + 'Z"' + hs + '/>';
+  if (style === "straight") top += '<path d="M46 21 Q43 30 42 38 M60 17 L60 40 M74 21 Q77 30 78 38" stroke="' + tex + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  if (style === "wavy") top += '<path d="M35 32 q6 -6 12 0 t12 0 t12 0 t12 0 M41 24 q5 -5 10 0 t10 0 t10 0 t8 0" stroke="' + tex + '" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+  if (style === "curly") { for (var a = 180; a <= 360; a += 22.5) top += curl(60 + 31 * Math.cos(a * Math.PI / 180), 50 + 31 * Math.sin(a * Math.PI / 180)); top += curl(48, 31, 6.5) + curl(60, 28, 6.5) + curl(72, 31, 6.5); }
+  var bow = girl ? '<path d="M84 24 L73 18 L74 31Z M84 24 L95 18 L94 31Z" fill="#e2557c" stroke="' + INK + '" stroke-width="1.8" stroke-linejoin="round"/><circle cx="84" cy="24.5" r="3" fill="#f08fab" stroke="' + INK + '" stroke-width="1.6"/>' : "";
+  var lashes = girl ? '<path d="M45 60 L42.5 57.5 M47.5 58.6 L46.4 55.8 M75 60 L77.5 57.5 M72.5 58.6 L73.6 55.8" stroke="' + INK + '" stroke-width="1.5" stroke-linecap="round"/>' : "";
+  return '<svg class="faceSvg" width="' + s + '" height="' + Math.round(s * H / 120) + '" viewBox="0 0 120 ' + H + '" role="img" aria-label="' + (girl ? "holka" : "kluk") + '">' +
+    back +
+    '<path d="M20 139 Q22 111 44 105 Q60 113 76 105 Q98 111 100 139Z" fill="' + (girl ? "#e58fb0" : "#6d9bd0") + '" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<path d="M52 86 L52 104 Q60 109 68 104 L68 86Z" fill="' + skin + '" stroke="' + INK + '" stroke-width="2"/>' +
+    '<ellipse cx="33" cy="65" rx="4.5" ry="6.5" fill="' + skin + '" stroke="' + INK + '" stroke-width="2"/><ellipse cx="87" cy="65" rx="4.5" ry="6.5" fill="' + skin + '" stroke="' + INK + '" stroke-width="2"/>' +
+    locks +
+    '<ellipse cx="60" cy="62" rx="27" ry="30" fill="' + skin + '" stroke="' + INK + '" stroke-width="2.2"/>' +
+    '<circle cx="43" cy="74" r="5" fill="#f2a48f" opacity=".5"/><circle cx="77" cy="74" r="5" fill="#f2a48f" opacity=".5"/>' +
+    '<circle cx="49" cy="63" r="3.4" fill="' + INK + '"/><circle cx="71" cy="63" r="3.4" fill="' + INK + '"/><circle cx="50.2" cy="61.8" r="1" fill="#fff"/><circle cx="72.2" cy="61.8" r="1" fill="#fff"/>' + lashes +
+    '<path d="M44 54.5 Q49 52 54 54.5 M66 54.5 Q71 52 76 54.5" stroke="' + INK + '" stroke-width="' + (girl ? 1.7 : 2.3) + '" fill="none" stroke-linecap="round"/>' +
+    '<path d="M60 67 Q58 72 61.5 73" stroke="' + INK + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M52 79 Q60 86 68 79" stroke="' + INK + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+    top + bow +
+    (named ? '<text x="60" y="154" text-anchor="middle" font-size="15" font-weight="700" fill="' + INK + '">' + (girl ? "Meggie" : "Ben") + '</text>' : '') +
+    '</svg>';
 }
 function svgTrophy(s) {
   return '<svg class="icon-inline" width="' + s + '" height="' + s + '" viewBox="0 0 44 44" aria-hidden="true"><path d="M12 4 L32 4 L32 8 L38 8 Q38 18 30 20 Q27 25 24 26 L24 31 L28 34 L28 38 L16 38 L16 34 L20 31 L20 26 Q17 25 14 20 Q6 18 6 8 L12 8Z" fill="#d9a032" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/><rect x="13" y="38" width="18" height="4" rx="1.5" fill="#e2694f" stroke="' + INK + '" stroke-width="1.6"/><path d="M22 9 L23.4 12.6 L27 12.8 L24.2 15.1 L25.2 18.8 L22 16.7 L18.8 18.8 L19.8 15.1 L17 12.8 L20.6 12.6Z" fill="#fff"/></svg>';
@@ -5160,7 +5373,7 @@ function dictListHTML(words, lvl) {
   var ws = words.filter(function (w) { return wordLevel(S, w.en) === lvl; });
   if (!ws.length) return '<p class="muted">' + (lvl === 2 ? "Zatím žádné — ale brzy!" : "Žádná.") + '</p>';
   return '<div class="dictList">' + ws.map(function (w) {
-    return '<span class="dictChip lv' + lvl + '">' + (w.e ? w.e + ' ' : '') + '<b class="qword">' + esc(w.en) + '</b> <span class="muted">' + esc(w.cs) + '</span>' + sayBtnHTML(w.en, true) + '</span>';
+    return '<span class="dictChip lv' + lvl + '">' + (w.e ? w.e + ' ' : '') + '<b class="qword">' + esc(enShow(w.en)) + '</b> <span class="muted">' + esc(w.cs) + '</span>' + sayBtnHTML(w.en, true) + '</span>';
   }).join("") + '</div>';
 }
 function screenDictionary() {
@@ -5711,6 +5924,9 @@ function vyjLessonCards(t) {
     { t: "Dvojice, které se pletou", say: "Některá slova znějí stejně, a přitom se píšou jinak. Rozhoduje, co slovo znamená.", vis: { k: "pairs", list: m.pairs }, try: ids[1] ? { id: ids[1] } : null }
   ];
 }
+/* Hagridovy věty ke kartám Unit 3 (bez anglických slov — čte je český hlas; anglicky je to na kartě) */
+var LESSON_SAY_HAVE = "Páni, tohle se hodí! Já mám a ty máš, to se anglicky řekne stejně. On má a ona má, to už je trochu jinak. Koukni na kartu a pak to zkus.";
+var LESSON_SAY_SHORT = "Anglicky se mluví rychle, jo? Dvě slovíčka se spojí do jednoho. Kde něco vypadne, napíše se nahoře čárka. Prej se jí říká apostrof.";
 /* angličtina: seznámení se slovíčky po třech (Hagrid jen uvádí, slova čte Alice) */
 function vocabLessonCards(t, st) {
   st = st || S;
@@ -5719,9 +5935,21 @@ function vocabLessonCards(t, st) {
   if (t === "E0") { var nu = newestUnit(pool); var nw = fresh.filter(function (w) { return w.b === nu; }); if (nw.length >= 3) fresh = nw; }
   if (fresh.length < 3) fresh = pool;
   var cards = [{ t: "Slovíčka ze školy" === TOPICS[t].n ? "Nová slovíčka" : TOPICS[t].n, say: "Anglický slovíčka? Ty tě naučím já! Každý si nejdřív poslechni, pak zkus, co znamená." }];
-  for (var i = 0; i < Math.min(9, fresh.length); i += 3) {
+  var gram = t === "E0" && !!contractionQ(pool);   /* s kartami Unit 3 jen dvě trojice slovíček, ať výklad nemá víc než 5 karet */
+  for (var i = 0; i < Math.min(gram ? 6 : 9, fresh.length); i += 3) {
     var ws = fresh.slice(i, i + 3); if (ws.length < 3) break;
     cards.push({ t: "Tři slovíčka", say: "Klepni na každý slovíčko a poslechni si, jak zní. Pak ho zkus říct nahlas, jo?", vis: { k: "words", list: ws }, try: { en: ws[0].en } });
+  }
+  /* Unit 3 (13. 12. 2026, na tátovo přání i kousek gramatiky): kdo co má (have/has got) a zkrácené tvary.
+     Jen když má dítě ty fráze v seznamu; Hagrid anglicky nemluví, anglicky je to na kartě. */
+  if (t === "E0") {
+    var P = sentParts(pool), gq = describeQ(pool, "gap"), cq = contractionQ(pool, "expand");
+    if (gq) cards.push({ t: "Kdo co má", say: LESSON_SAY_HAVE,
+      vis: { k: "text", h: P.subj.slice().sort(function (a, b) { return ["I", "You", "He", "She"].indexOf(a) - ["I", "You", "He", "She"].indexOf(b); }).map(function (sj) { return '<span class="qword">' + (sj === "I" ? "I" : sj.toLowerCase()) + ' <b>' + haveOf(sj) + '</b> got</span> · ' + SUBJ_CS[sj].toLowerCase(); }).join("<br>") },
+      try: { q: gq.q, correct: gq.correct, opts: gq.opts, why: gq.why } });
+    if (cq) cards.push({ t: "Krátké tvary", say: LESSON_SAY_SHORT,
+      vis: { k: "text", h: CONTR.filter(function (r) { return r.is ? P.isTail[r.subj].length : P.subj.indexOf(r.subj) !== -1; }).map(function (r) { return '<span class="qword">' + esc(r.full) + ' → <b>' + esc(r.short) + '</b></span>'; }).join("<br>") },
+      try: { q: cq.q, correct: cq.correct, opts: cq.opts, why: cq.why, word: cq.word } });
   }
   return cards.length > 1 ? cards : null;
 }
@@ -5930,7 +6158,7 @@ function lessonTry(t, tr, st) {
   if (!tr) return null;
   if (tr.id) { var bq = (BANKS[t] || []).filter(function (x) { return x.id === tr.id; })[0]; if (!bq) return null; return { q: bq.q, opts: shuffle(bq.o.slice()), correct: bq.o[0], why: bq.why || "" }; }
   if (tr.en) { var pool = vocabPool(t, st), w = pool.filter(function (x) { return x.en === tr.en; })[0]; if (!w) return null; var v = vocabListenQ(w, pool, allVocab(st)); return { q: v.q, opts: v.opts, correct: v.correct, why: v.why, word: w.en, big: !!v.bigOpts }; }
-  if (tr.q) return { q: tr.q, opts: shuffle((tr.opts || numOptions(tr.correct)).slice()), correct: tr.correct, why: tr.why || "" };
+  if (tr.q) return { q: tr.q, opts: shuffle((tr.opts || numOptions(tr.correct)).slice()), correct: tr.correct, why: tr.why || "", word: tr.word || "" };
   if (tr.a != null && tr.b != null && !tr.op) { var ans = tr.a * tr.b; return { q: tr.a + " × " + tr.b + " = ?", opts: shuffle(numOptions(ans, [tr.a, -tr.a, tr.b, -tr.b, 1, -1, 2, -2])), correct: ans, why: tr.a + " × " + tr.b + " = " + ans }; }
   if ((t === "M4" || t === "M24") && tr.n) { var qd = tr.n / tr.d; return { q: tr.n + " ÷ " + tr.d + " = ?", opts: shuffle(numOptions(qd, [1, -1, 2, -2, 3, -3])), correct: qd, why: tr.n + " ÷ " + tr.d + " = " + qd + ", protože " + qd + " × " + tr.d + " = " + tr.n }; }
   if ((t === "M1" || t === "M21" || t === "M22") && tr.op) { var a1 = tr.op === "+" ? tr.a + tr.b : tr.a - tr.b, sym = tr.op === "+" ? " + " : " − "; return { q: tr.a + sym + tr.b + " = ?", opts: shuffle(numOptions(a1)), correct: a1, why: mathHint({ dbg: { t: "M1", op: tr.op, a: tr.a, b: tr.b, ans: a1 } }) || (tr.a + sym + tr.b + " = " + a1) }; }
@@ -5951,7 +6179,7 @@ function lessonVisHTML(t, v) {
   if (v.k === "pair") return '<div class="lsVis lsPair"><div><b>' + esc(v.t1) + '</b><div class="lsLetters">' + v.l1.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join("") + '</div></div><div><b>' + esc(v.t2) + '</b><div class="lsLetters">' + v.l2.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join("") + '</div></div></div>';
   if (v.k === "pairs") return '<div class="lsVis">' + v.list.map(function (p) { return '<div class="lsDuo"><span class="lsY">' + esc(p[0]) + '</span> × <span class="lsI">' + esc(p[1]) + '</span><small>' + esc(p[2]) + '</small></div>'; }).join("") + '</div>';
   if (v.k === "abc") return '<div class="lsVis lsLetters big">' + "A B C Č D Ď E F G H CH I J K L M N Ň O P Q R Ř S Š T Ť U V W X Y Z Ž".split(" ").map(function (c) { return '<span' + (c === "CH" ? ' class="hi"' : '') + '>' + c + '</span>'; }).join("") + '</div>';
-  if (v.k === "words") return '<div class="lsVis lsWords">' + v.list.map(function (w) { return '<div class="lsWord"><span class="lsEmoji">' + (w.e || "🔤") + '</span><b class="qword">' + esc(w.en) + '</b><span class="muted">' + esc(w.cs) + '</span>' + sayBtnHTML(w.en, true) + '</div>'; }).join("") + '</div>';
+  if (v.k === "words") return '<div class="lsVis lsWords">' + v.list.map(function (w) { return '<div class="lsWord"><span class="lsEmoji">' + (w.e || "🔤") + '</span><b class="qword">' + esc(enShow(w.en)) + '</b><span class="muted">' + esc(w.cs) + '</span>' + sayBtnHTML(w.en, true) + '</div>'; }).join("") + '</div>';
   if (v.k === "text") return '<div class="lsVis lsText">' + v.h + '</div>';
   return "";
 }
@@ -7052,15 +7280,16 @@ function wireMental(it) {
 /* --- skládání slova z písmenek --- */
 function buildUIHTML(it) {
   var letters = it.tokens || it.correct.split("");
-  var tiles = shuffle(letters.map(function (ch, i) { return { ch: ch, i: i }; }));
-  var wide = !!it.tokens;
+  var tiles = shuffle(letters.concat(it.extraTiles || []).map(function (ch, i) { return { ch: ch, i: i }; }));   /* extraTiles = slova navíc, která se nehodí */
+  var wide = !!it.tokens, kc = it.sent || it.keepCase ? " keepCase" : "";
   it._tiles = tiles; it._pos = 0; it._slips = 0;
+  it._live = [it.tokens || it.correct].concat(it.altTokens || []);   /* altTokens = další přípustné pořadí slov */
   var html = (it.cue ? '<div class="wordCue">' + it.cue + '</div>' : '') +
     '<p class="qtext center">' + esc(it.q) + '</p><div class="wordSlots" id="slots" style="--n:' + letters.length + '">';
-  letters.forEach(function (ch, i) { html += '<div class="slot2' + (wide ? " wide" : "") + '" id="sl' + i + '">' + (ch === " " ? "·" : "") + '</div>'; });
+  letters.forEach(function (ch, i) { html += '<div class="slot2' + (wide ? " wide" : "") + kc + '" id="sl' + i + '">' + (ch === " " ? "·" : "") + '</div>'; });
   html += '</div><div class="letterRow" id="tiles">';
-  tiles.forEach(function (t, k) { html += '<button class="tile' + (wide ? " wide" : "") + '" data-k="' + k + '">' + esc(t.ch === " " ? "␣" : t.ch) + '</button>'; });
-  html += '</div><p class="muted center" id="buildHint">' + (wide ? "Klepni na slova ve správném pořadí." : "Klepni na písmenka ve správném pořadí.") + '</p>';
+  tiles.forEach(function (t, k) { html += '<button class="tile' + (wide ? " wide" : "") + kc + '" data-k="' + k + '">' + esc(t.ch === " " ? "␣" : t.ch) + '</button>'; });
+  html += '</div><p class="muted center" id="buildHint">' + (it.extraTiles ? "Klepni na slova ve správném pořadí. Pozor, dvě slova se nehodí." : wide ? "Klepni na slova ve správném pořadí." : "Klepni na písmenka ve správném pořadí.") + '</p>';
   return html;
 }
 function wireBuild(it) {
@@ -7069,7 +7298,9 @@ function wireBuild(it) {
     btn.onclick = function () {
       if (btn.classList.contains("used")) return;
       var k = parseInt(btn.getAttribute("data-k"), 10), ch = it._tiles[k].ch;
-      if (ch === word[it._pos]) {
+      var live = it._live.filter(function (sq) { return sq[it._pos] === ch; });
+      if (live.length) {
+        it._live = live;
         btn.classList.add("used");
         var sl = el("sl" + it._pos); sl.textContent = ch === " " ? "·" : ch; sl.classList.add("filled");
         it._pos++;
@@ -8981,9 +9212,9 @@ W.BRADAVICE = {
   checkAnswer: checkAnswer, wordRecord: wordRecord, wordLevel: wordLevel, csVariants: csVariants,
   vocabTypeQ: vocabTypeQ, vocabRecallCsQ: vocabRecallCsQ, dictCounts: dictCounts,
   topicStars: topicStars, totalCorrect: totalCorrect, vok: vok, syncNormCode: syncNormCode,
-  SCHOOL_UNIT1: SCHOOL_UNIT1, SCHOOL_UNIT2: SCHOOL_UNIT2, SCHOOL_WORDS_DEFAULT: SCHOOL_WORDS_DEFAULT, wordsToText: wordsToText, newestUnit: newestUnit,
+  SCHOOL_UNIT1: SCHOOL_UNIT1, SCHOOL_UNIT2: SCHOOL_UNIT2, SCHOOL_UNIT3: SCHOOL_UNIT3, SCHOOL_WORDS_DEFAULT: SCHOOL_WORDS_DEFAULT, wordsToText: wordsToText, newestUnit: newestUnit,
   mergeStates: mergeStates, mergeStreak: mergeStreak, syncGenCode: syncGenCode, stateSig: stateSig, ttsProxyUrl: ttsProxyUrl, genKey: genKey, numOptions: numOptions,
-  SHOP_BY_ID: shopById, PUZZLES: PUZZLES, speechMatches: speechMatches, vyjWord: vyjWord, BANKS_VYJ: VYJ_TOPICS, altExplainHTML: altExplainHTML, factRecord: factRecord, factKey: factKey, todayStr: todayStr, dialogQ: dialogQ, vocabMeaningQ: vocabMeaningQ, vocabListenQ: vocabListenQ, VOCAB_SETS: VOCAB_SETS, SYNC_URL: SYNC_URL, SETS: SETS, weeklyOffer: weeklyOffer, itemPrice: itemPrice, IMAGES: IMAGES, IMG_BASE: IMG_BASE,
+  SHOP_BY_ID: shopById, PUZZLES: PUZZLES, speechMatches: speechMatches, vyjWord: vyjWord, BANKS_VYJ: VYJ_TOPICS, altExplainHTML: altExplainHTML, factRecord: factRecord, factKey: factKey, todayStr: todayStr, dialogQ: dialogQ, enShow: enShow, vocabBuildQ: vocabBuildQ, vocabSpellChoiceQ: vocabSpellChoiceQ, describeQ: describeQ, contractionQ: contractionQ, sentenceTexts: sentenceTexts, sentParts: sentParts, faceSVG: faceSVG, wordCue: wordCue, HAIR_KEYS: HAIR_KEYS, vocabMeaningQ: vocabMeaningQ, vocabListenQ: vocabListenQ, VOCAB_SETS: VOCAB_SETS, SYNC_URL: SYNC_URL, SETS: SETS, weeklyOffer: weeklyOffer, itemPrice: itemPrice, IMAGES: IMAGES, IMG_BASE: IMG_BASE,
   QUEST_INTROS: QUEST_INTROS, TOPIC_INTROS: TOPIC_INTROS, FLAVOR: FLAVOR, PRAISE: PRAISE, CHEER: CHEER,
   getState: function () { return S; }, setState: function (s) { S = s; }
 };
