@@ -920,7 +920,7 @@
    mezi zařízeními (Supabase, rodinný kód) — bez nich hra funguje beze změny.
    ===================================================================== */
 
-var GAME_VERSION = "2026-12-13a";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
+var GAME_VERSION = "2026-12-13b";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
 var SAVE_KEY = "bradaviceV3";
 var SAVE_VERSION = 3;
 var OLD_KEYS = { akademie: "akademieV1", bradavice2: "bradavickaHraV1" };
@@ -3136,8 +3136,19 @@ function vocabRecallCsQ(w) {
   return { kind:"type", how:"recall", dir:"en", recall:true, csInput:true, sayPre:true, word:w.en, q:"Co znamená " + w.en + "? Napiš česky.", cue:"", correct:w.cs, opts:[w.cs],
     accept: csVariants(w.cs), fuzzy:true, why: w.en + " = " + w.cs + (w.e ? " " + w.e : "") + "." };
 }
+/* BLÍŽÍ SE TEST (13. 12. 2026, táta: Karolinka píše test z Unit 3 a denní vyučování ji má učit hlavně to):
+   rodič v panelu zapne na pár dní; denní vyučování má pak 7 otázek z 10 ze slovíček ze školy, nejnovější lekce
+   má 12× váhu místo 4× a vět z částí je víc. Vypne se samo po datu. Plamínek, bonusy ani stupně se nemění. */
+var TEST_PREP_E0 = 7;
+function testPrepOn(state, today) {
+  var tp = state && state.testPrep;
+  return !!(tp && tp.until && tp.until >= (today || todayStr()) && isUnlocked("E0", state));
+}
+function testPrepSet(state, days) {
+  state.testPrep = { until: days > 0 ? addDays(todayStr(), days - 1) : "", at: new Date().toISOString() };
+}
 function pickWordWeighted(list, state) {
-  var today = todayStr(), newest = newestUnit(list);
+  var today = todayStr(), newest = newestUnit(list), prep = testPrepOn(state, today);
   var weights = list.map(function (w) {
     var x = state && state.wordLv && state.wordLv[w.en];
     var l = x ? x.l : 0, base;
@@ -3145,7 +3156,7 @@ function pickWordWeighted(list, state) {
     else if (l === 1) base = 5;
     else { var ago = x.last ? dateDiffDays(x.last, today) : 99; base = ago >= 3 ? 2 : 0.5; }
     /* lekce: nejnovější 4×, předchozí 1,2× (jen u slov ze školy s číslem lekce) */
-    if (newest && w.b) base *= w.b === newest ? 4 : w.b === newest - 1 ? 1.2 : 1;
+    if (newest && w.b) base *= w.b === newest ? (prep ? 12 : 4) : w.b === newest - 1 ? 1.2 : 1;
     return base;
   });
   var sum = weights.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * sum;
@@ -3160,7 +3171,8 @@ function genVocab(t, state, usedIds) {
     var dq = dialogQ(pool); if (dq) { usedIds.dialog = true; dq.dbg = { t: t, kind: "dialog" }; return dq; }
   }
   /* věty z částí (popis osoby, zkrácené tvary): asi čtvrtina otázek ze slovíček ze školy, nejvýš 3 za hodinu */
-  if (t === "E0" && (usedIds.sentN || 0) < 3 && Math.random() < 0.25) {
+  var prepS = t === "E0" && testPrepOn(state);   /* před testem víc vět: 35 %, nejvýš 4 za hodinu */
+  if (t === "E0" && (usedIds.sentN || 0) < (prepS ? 4 : 3) && Math.random() < (prepS ? 0.35 : 0.25)) {
     for (var si = 0; si < 4; si++) {
       var sq = Math.random() < 0.5 ? (describeQ(pool) || contractionQ(pool)) : (contractionQ(pool) || describeQ(pool));
       if (!sq) break;
@@ -3463,6 +3475,7 @@ function defaultState() {
     parentSetup: "",
     gender: "",
     examOpen: {},
+    testPrep: null,     /* „Blíží se test“ ze slovíček ze školy: { until: "RRRR-MM-DD" nebo "" = vypnuto, at: čas nastavení } — zapíná rodič v panelu */
     lessonSeen: {},     /* učebna → datum, kdy dítě vidělo výklad v hájence */
     grade: DEFAULT_GRADE, /* školní třída 1–5 (učivo); nezávisle na dílu knihy S.year */
     method: "klasika",  /* jak se počítá ve škole: klasika | hejny | zadna (výklad matematiky) */       /* ročník → true: rodič otevřel zkoušku ročníku dřív, než je díl dočtený */         /* "f" holka, "m" kluk; "" = nezvoleno (gt() odhadne podle jména) */    /* průvodce nastavením pro rodiče: "" = neproběhl, jinak datum */       /* 21. 10. 2026: lekce Karolinčina sešitu jen pro její rodinu (staré uložené hry), ne pro každý nový profil */
@@ -3515,6 +3528,7 @@ function migrate(s) {
   if (!Array.isArray(s.unitsShipped) && Array.isArray(s.words)) s.unitsShipped = ["Unit 1"];
   /* hra uložená před 21. 10. 2026 = Karolinčina rodina: lekce ze sešitu dostává dál */
   if (!s.examOpen || typeof s.examOpen !== "object") s.examOpen = {};
+  if (!s.testPrep || typeof s.testPrep !== "object" || typeof s.testPrep.until !== "string") s.testPrep = null;
   if (!s.lessonSeen || typeof s.lessonSeen !== "object") s.lessonSeen = {};
   if (typeof s.method !== "string" || !s.method) s.method = "klasika";
   if (!(s.grade >= 1 && s.grade <= 5)) s.grade = DEFAULT_GRADE;
@@ -3689,11 +3703,13 @@ function buildQuestItems(state, n) {
   var forced = [];
   if (isUnlocked("E0", state)) {
     forced = ["E0", "E0"];
+    if (testPrepOn(state)) while (forced.length < Math.min(TEST_PREP_E0, n - 1)) forced.push("E0");   /* blíží se test: hlavně slovíčka ze školy */
     var nu = newestUnit(state.words);
-    if (nu && state.words.some(function (w) { return w.b === nu && wordLevel(state, w.en) < 2; })) forced.push("E0");   /* nejnovější lekce ještě ne celá z hlavy */
+    if (forced.length < 3 && nu && state.words.some(function (w) { return w.b === nu && wordLevel(state, w.en) < 2; })) forced.push("E0");   /* nejnovější lekce ještě ne celá z hlavy */
   }
   if (isUnlocked("H" + state.year, state)) forced.push("H" + state.year);
-  var rest = shuffle(keys.filter(function (k) { return forced.indexOf(k) === -1 || k === "E0"; }));
+  var rest = shuffle(keys.filter(function (k) { return forced.indexOf(k) === -1 || (k === "E0" && !testPrepOn(state)); }));
+  if (!rest.length) rest = ["E0"];
   var seq = forced.slice();
   for (var i = 0; seq.length < n; i++) seq.push(rest[i % rest.length]);
   seq.forEach(function (t) { items.push(makeQuestion(t, state, usedIds)); });
@@ -4570,7 +4586,7 @@ function screenHome() {
       '<div id="abandonBox"><button class="btn secondary small" onclick="abandonAsk()">Opustit hodinu</button></div></div>';
   }
   html += '<button class="btn bigCta' + (doneToday ? " done" : "") + '" onclick="startDailyQuest()">' +
-    (doneToday ? "✨ Ještě jedno vyučování" : "🕯️ Dnešní vyučování") + '<span>' + (doneToday ? (dailyToday() >= 3 ? "dnes už po " + dailyToday() + ". — radši zkus učebnu v Rozvrhu" : "plamínek už hoří, bonus +10 byl u prvního — galeony jen za otázky") : "10 otázek napříč předměty · plamínek poroste") + '</span></button>' +
+    (doneToday ? "✨ Ještě jedno vyučování" : "🕯️ Dnešní vyučování") + '<span>' + (doneToday ? (dailyToday() >= 3 ? "dnes už po " + dailyToday() + ". — radši zkus učebnu v Rozvrhu" : "plamínek už hoří, bonus +10 byl u prvního — galeony jen za otázky") : (testPrepOn(S) ? "hlavně angličtina před testem · plamínek poroste" : "10 otázek napříč předměty · plamínek poroste")) + '</span></button>' +
     '<div class="hallChips">' +
     '<span class="hourglass">' + houseIcon(S.house, 22) + ' <span>Body pro <b>' + esc(h.n) + '</b>: <b>' + housePoints(S) + '</b></span></span>' +
     '<span class="hchip">' + svgSnow(16) + ' amulety: <b>' + S.streak.freezes + '</b></span>' +
@@ -5437,6 +5453,7 @@ function lockedNode() {
    ===================================================================== */
 var session = null;
 
+var TEST_PREP_KID = "Ve škole bude brzy test z angličtiny. Dnes proto hlavně slovíčka ze školy, ať ti jdou sama od ruky.";
 function startDailyQuest() {
   var intro = pick(QUEST_INTROS), cl = charLine("daily"), pn = personalNote();
   if (pn) cl.text += " " + pn;
@@ -5445,7 +5462,7 @@ function startDailyQuest() {
     '<div class="bigIcon"><span class="mascot pulse">' + svgFlame(56, "lit") + '</span></div>' +
     '<h2>Dnešní vyučování</h2>' +
     '<p class="introFlavor">' + esc(intro) + '</p>' + charSayHTML(cl) +
-    '<p class="muted">10 otázek ze všeho, co už umíš.</p>' +
+    '<p class="muted">' + (testPrepOn(S) ? TEST_PREP_KID : "10 otázek ze všeho, co už umíš.") + '</p>' +
     '<button class="btn" id="beginBtn">Vzhůru do učebny!</button>' +
     '</div>');
   speakAs(cl);
@@ -6909,6 +6926,8 @@ function mergeStates(a, b) {
   if (!m.examOpen || typeof m.examOpen !== "object") m.examOpen = {};
   for (var exy in (o.examOpen || {})) if (o.examOpen[exy]) m.examOpen[exy] = true;
   if (o.method && o.savedAt && m.savedAt && o.savedAt > m.savedAt) m.method = o.method;
+  /* příprava na test: platí poslední nastavení rodiče (zapnutí i vypnutí), ať ho hraní na druhém zařízení nepřepíše */
+  if (o.testPrep && (!m.testPrep || String(o.testPrep.at || "") > String(m.testPrep.at || ""))) m.testPrep = o.testPrep;
   if (!m.lessonSeen || typeof m.lessonSeen !== "object") m.lessonSeen = {};
   for (var lst in (o.lessonSeen || {})) if (o.lessonSeen[lst] && (!m.lessonSeen[lst] || o.lessonSeen[lst] > m.lessonSeen[lst])) m.lessonSeen[lst] = o.lessonSeen[lst];
   if (!m.wordsCleared || !o.wordsCleared) {
@@ -8761,6 +8780,11 @@ function screenParent(section) {
       '<p class="muted" style="font-size:15px">' + (ttsProxyOk() ? 'Výslovnost se stáhne do tohoto zařízení, takže funguje hned a i bez internetu. Nová slovíčka hra namluví sama po uložení.' :
         'Bez přihlášení e-mailem čte vaše vlastní slovíčka hlas zařízení; předem namluvená jsou jen vestavěná slovíčka. Plný hlas pro vaše slovíčka i jméno dítěte je po přihlášení (Zařízení a cloud → Rodina).') + '</p>' +
       '<span class="muted" id="wordsMsg">Aktuálně: ' + S.words.length + ' slov.</span>' +
+      '<h3 id="hTestPrep">📝 Blíží se test</h3>' +
+      '<p class="muted">Před testem z angličtiny přepněte denní vyučování na slovíčka ze školy: ' + TEST_PREP_E0 + ' otázek z 10 bude ze slovíček, nejvíc z nejnovější lekce' + (newestUnit(S.words) ? ' (' + esc((S.words.filter(function (w) { return w.b === newestUnit(S.words); })[0] || {}).bl || "") + ')' : '') + ', a častěji přijdou i celé věty. Po uplynutí zvolené doby se vyučování samo vrátí k běžnému.</p>' +
+      '<p><b>' + (testPrepOn(S) ? "Zapnuto do " + czDate(S.testPrep.until) + " včetně." : isUnlocked("E0", S) ? "Vypnuto." : "Nejdřív zadejte aspoň 4 slovíčka.") + '</b></p>' +
+      '<div class="row2"><button class="btn small" data-prep="3"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 3 dny</button><button class="btn small" data-prep="7"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 7 dní</button></div>' +
+      '<div class="row2"><button class="btn small" data-prep="14"' + (isUnlocked("E0", S) ? "" : " disabled") + '>Zapnout na 14 dní</button><button class="btn small secondary" data-prep="0">Vypnout</button></div>' +
       '<h3>Vestavěné okruhy slovíček</h3>' + enT.map(unlockRow).join("") +
       '<h3>📖 Co opravdu umí</h3>' +
       '<p class="muted">Výběr ze čtyř možností jde tipnout, proto má každé slovo stupeň: <b>🥚 Nové</b> → <b>👀 Poznávám</b> (2× správně ve výběru) → <b>🌟 Umím z hlavy</b> (bez nabídky napsal{a|} anglicky <i>i</i> řekl{a|} česky, správně ve 2 různé dny). Chyba z hlavy vrací „Umím“ na „Poznávám“. U delších frází anglicky → česky hra ukáže větu, dítě ji řekne nahlas a samo ohodnotí „věděl{a|} / ještě ne“ — tady pomůže, když sedíte vedle.</p>' +
@@ -8959,6 +8983,10 @@ function screenParent(section) {
       msg("ttsWarmMsg", "Hotovo: " + (r.cache + r["new"]) + " z " + r.total + " slov má výslovnost v zařízení" + (r["new"] ? " (nově " + r["new"] + ")" : "") + (r.none + r.fail ? ". " + (r.none + r.fail) + " přečte hlas zařízení." : "."));
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-prep]"), function (b) { b.onclick = function () {
+    testPrepSet(S, parseInt(b.getAttribute("data-prep"), 10)); saveState(); screenParent("slovicka");
+    var h = el("hTestPrep"); if (h && h.scrollIntoView) h.scrollIntoView({ block: "start" });
+  }; });
   on("saveWords", "onclick", function () {
     var parsed = wordsApplyText(el("pWords").value);
     el("pWords").value = wordsToText(parsed);
@@ -9214,7 +9242,7 @@ W.BRADAVICE = {
   topicStars: topicStars, totalCorrect: totalCorrect, vok: vok, syncNormCode: syncNormCode,
   SCHOOL_UNIT1: SCHOOL_UNIT1, SCHOOL_UNIT2: SCHOOL_UNIT2, SCHOOL_UNIT3: SCHOOL_UNIT3, SCHOOL_WORDS_DEFAULT: SCHOOL_WORDS_DEFAULT, wordsToText: wordsToText, newestUnit: newestUnit,
   mergeStates: mergeStates, mergeStreak: mergeStreak, syncGenCode: syncGenCode, stateSig: stateSig, ttsProxyUrl: ttsProxyUrl, genKey: genKey, numOptions: numOptions,
-  SHOP_BY_ID: shopById, PUZZLES: PUZZLES, speechMatches: speechMatches, vyjWord: vyjWord, BANKS_VYJ: VYJ_TOPICS, altExplainHTML: altExplainHTML, factRecord: factRecord, factKey: factKey, todayStr: todayStr, dialogQ: dialogQ, enShow: enShow, vocabBuildQ: vocabBuildQ, vocabSpellChoiceQ: vocabSpellChoiceQ, describeQ: describeQ, contractionQ: contractionQ, sentenceTexts: sentenceTexts, sentParts: sentParts, faceSVG: faceSVG, wordCue: wordCue, HAIR_KEYS: HAIR_KEYS, vocabMeaningQ: vocabMeaningQ, vocabListenQ: vocabListenQ, VOCAB_SETS: VOCAB_SETS, SYNC_URL: SYNC_URL, SETS: SETS, weeklyOffer: weeklyOffer, itemPrice: itemPrice, IMAGES: IMAGES, IMG_BASE: IMG_BASE,
+  SHOP_BY_ID: shopById, PUZZLES: PUZZLES, speechMatches: speechMatches, vyjWord: vyjWord, BANKS_VYJ: VYJ_TOPICS, altExplainHTML: altExplainHTML, factRecord: factRecord, factKey: factKey, todayStr: todayStr, dialogQ: dialogQ, testPrepOn: testPrepOn, testPrepSet: testPrepSet, TEST_PREP_KID: TEST_PREP_KID, enShow: enShow, vocabBuildQ: vocabBuildQ, vocabSpellChoiceQ: vocabSpellChoiceQ, describeQ: describeQ, contractionQ: contractionQ, sentenceTexts: sentenceTexts, sentParts: sentParts, faceSVG: faceSVG, wordCue: wordCue, HAIR_KEYS: HAIR_KEYS, vocabMeaningQ: vocabMeaningQ, vocabListenQ: vocabListenQ, VOCAB_SETS: VOCAB_SETS, SYNC_URL: SYNC_URL, SETS: SETS, weeklyOffer: weeklyOffer, itemPrice: itemPrice, IMAGES: IMAGES, IMG_BASE: IMG_BASE,
   QUEST_INTROS: QUEST_INTROS, TOPIC_INTROS: TOPIC_INTROS, FLAVOR: FLAVOR, PRAISE: PRAISE, CHEER: CHEER,
   getState: function () { return S; }, setState: function (s) { S = s; }
 };
