@@ -922,7 +922,7 @@
    mezi zařízeními (Supabase, rodinný kód) — bez nich hra funguje beze změny.
    ===================================================================== */
 
-var GAME_VERSION = "2026-12-13c";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
+var GAME_VERSION = "2026-12-13d";   /* zobrazí se v rodičovském panelu — pomůže poznat, jestli zařízení má novou verzi */
 var SAVE_KEY = "bradaviceV3";
 var SAVE_VERSION = 3;
 var OLD_KEYS = { akademie: "akademieV1", bradavice2: "bradavickaHraV1" };
@@ -2997,11 +2997,11 @@ function hairPick(P, two) {
   return d;
 }
 /* POPIS OSOBY: portrét → vybrat pravdivou větu (choice), poskládat ji ze slov (build; mezi dlaždicemi jsou navíc
-   druhé zájmeno a „have“), nebo doplnit have/has (gap; tady se procvičí I a you). */
+   druhé zájmeno a „have“), napsat ji celou na klávesnici (type), nebo doplnit have/has (gap; tady se procvičí I a you). */
 function describeQ(pool, kind) {
   var P = sentParts(pool);
   if (P.subj.indexOf("He") === -1 || P.subj.indexOf("She") === -1 || P.n < 3) return null;
-  kind = kind || pick(["choice", "build", "build", "gap"]);
+  kind = kind || pick(["choice", "build", "type", "type", "gap"]);   /* psaní celé věty nejčastěji (táta 13. 12. 2026: nejen vybírat slova) */
   if (kind === "gap") {
     var sj = pick(P.subj), hv = haveOf(sj);
     var dg = P.bigEyes && Math.random() < 0.25 ? null : hairPick(P, Math.random() < 0.5);
@@ -3024,6 +3024,13 @@ function describeQ(pool, kind) {
       var opts = [correct, hairSent(subj, wrong[0]), hairSent(other, d), wrong[1] ? hairSent(Math.random() < 0.5 ? subj : other, wrong[1]) : hairSent(other, wrong[0])];
       return { kind:"choice", sent:"choice", enOpts:true, word: correct, q: who + (sex === "f" ? "Která věta o ní platí?" : "Která věta o něm platí?"), cue: cue, opts: shuffle(opts), correct: correct, why: why, face: p };
     }
+  }
+  if (kind === "type") {
+    /* celou větu napsat: česká věta říká, co přesně popsat; přijme se i zkrácené 's got a obrácené pořadí druh/barva */
+    var orders = [hairWords(d)]; if (d.col && d.style) orders.push([d.col, d.style]);
+    var acc = []; orders.forEach(function (o) { [subj + " has got ", subj + "'s got "].forEach(function (pre) { acc.push(normAns(pre + o.join(" ") + " hair")); }); });
+    return { kind:"type", sent:"type", recall:true, word: correct, q: who + "Napiš anglicky celou větu: „" + hairSentCs(subj, d, P) + "“", cue: cue, correct: correct, opts: [correct],
+      accept: acc, why: why + " " + HAS_RULE, face: p };
   }
   var q = { kind:"build", sent:"build", word: correct, q: who + (sex === "f" ? "Popiš anglicky její vlasy." : "Popiš anglicky jeho vlasy."), cue: cue, correct: correct, opts: [correct],
     tokens: correct.slice(0, -1).split(" "), extraTiles: [other, "have"], why: why + " " + HAS_RULE, face: p };
